@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  zookeeper:
+    image: bitnami/zookeeper:3.9
+    environment:
+      - ALLOW_ANONYMOUS_LOGIN=yes
+    ports:
+      - "2181:2181"
+
+  kafka:
+    image: bitnami/kafka:3.4.0
+    environment:
+      - KAFKA_BROKER_ID=1
+      - KAFKA_ZOOKEEPER_CONNECT=zookeeper:2181
+      - ALLOW_PLAINTEXT_LISTENER=yes
+      - KAFKA_LISTENERS=PLAINTEXT://:9092
+      - KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092
+      - BITNAMI_DEBUG=true
+      - KAFKA_ENABLE_KRAFT=no
+    ports:
+      - "9092:9092"
+    depends_on:
+      - zookeeper
+
+  python-app:
+    build:
+      context: ./microservicio
+      dockerfile: Dockerfile
+    environment:
+      - KAFKA_BROKER=kafka:9092
+    depends_on:
+      - kafka
+    ports:
+      - "8000:8000"
+    command: uvicorn app:app --host 0.0.0.0 --port 8000
+
+  hapi-fhir:
+    image: hapiproject/hapi
+    ports:
+      - "8080:8080"
+    restart: always
+    depends_on:
+      - python-app
